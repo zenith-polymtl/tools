@@ -60,3 +60,5 @@ GIMBAL_CMD = f'{INTERNAL}/gimbal/cmd'                         # GimbalCommand, v
 GIMBAL_GCS_TARGET = f'{EXTERNAL}/gimbal/gcs_target'           # GimbalTarget à 10 Hz du clavier du portable (gcs_ws gimbal_keyboard) -> gimbal_target : vitesses voulues (rate_mode), ou cible absolue (c), ou neutre
 GIMBAL_GCS_CAMERA = f'{EXTERNAL}/gimbal/gcs_camera'           # UInt32MultiArray à 10 Hz du clavier du portable (gimbal_keyboard) -> gimbal_target : compteurs [zoom avant, zoom arrière, mise au point], un appui = +1
 GIMBAL_STATE = f'{EXTERNAL}/gimbal/state'                     # GimbalState à 2 Hz, angles mesurés par la GCU (attitude_status de mavros) et commande perdue (gimbal_target) -> sol
+GIMBAL_PING_REQUEST = f'{EXTERNAL}/gimbal/ping_request'       # String, un message par appui : « épingle le point visé », texte = étiquette (gimbal_keyboard touche g, UI) -> gimbal_ping
+GIMBAL_PING = f'{EXTERNAL}/gimbal/ping'                       # GimbalPing, une réponse par demande : point au sol visé par le centre de l'image (hexa_ws gimbal_ping) -> carte de l'UI, clavier
