@@ -72,3 +72,4 @@ DEER_CENTROIDS = f'{INTERNAL}/deer/centroids'                 # PoseArray à 1 H
 DEER_CENTROIDS_FINAL = f'{INTERNAL}/deer/centroids_final'     # PoseArray latched, résultat figé en fin de vol (filtering) -> clustering
 DEER_REPORT = f'{EXTERNAL}/deer/report'                       # String latched, phrase du rapport « N deer total in clusters of ... » (clustering) -> sol
 DEER_CLUSTERS = f'{EXTERNAL}/deer/clusters'                   # DeerClusterArray latched, cerfs de DEER_CENTROIDS en lat/lon, numéros stables, grappes à 10 m (vision_analysis deer_feed) -> deer_review (sol)
+VISION_OVERLAY = f'{EXTERNAL}/vision/overlay'                 # DetectionOverlay à 10 Hz au plus, boîtes normalisées de chaque image analysée (deer_detector) -> écran vidéo de l'UI
