@@ -57,6 +57,20 @@ GCS_SUBMIT_TRACK = f'{GCS}/track/submit'                      # service, envoi d
 # --- Gimbal D-80AI (mount ArduPilot, MNT1_TYPE=9 + lua/mount-xf-d80-driver.lua ; hexa_ws gimbal_driver) ---
 GIMBAL_RC_IN = f'{INTERNAL}/gimbal/rc_in'                     # RCIn, canaux de la manette du caméraman (rc_receiver)
 GIMBAL_CMD = f'{INTERNAL}/gimbal/cmd'                         # GimbalCommand, vitesses + action (gimbal_rc_interface) -> gimbal_mavros
-GIMBAL_GCS_TARGET = f'{EXTERNAL}/gimbal/gcs_target'           # GimbalTarget à 10 Hz du clavier du portable (gcs_ws gimbal_keyboard) -> gimbal_target : vitesses voulues (rate_mode), ou cible absolue (c), ou neutre
-GIMBAL_GCS_CAMERA = f'{EXTERNAL}/gimbal/gcs_camera'           # UInt32MultiArray à 10 Hz du clavier du portable (gimbal_keyboard) -> gimbal_target : compteurs [zoom avant, zoom arrière, mise au point], un appui = +1
-GIMBAL_STATE = f'{EXTERNAL}/gimbal/state'                     # GimbalState à 2 Hz, angles mesurés par la GCU (attitude_status de mavros) et commande perdue (gimbal_target) -> sol
+GIMBAL_GCS_CMD = f'{EXTERNAL}/gimbal/gcs_cmd'                 # GimbalCommand à 10 Hz tant qu'une touche est tenue, de l'écran vidéo de l'UI -> gimbal_mavros ; la manette (GIMBAL_CMD) reste prioritaire
+GIMBAL_GCS_TARGET = f'{EXTERNAL}/gimbal/gcs_target'           # GimbalTarget à 10 Hz -> gimbal_target (chaîne GIMBAL=target, plus lancée par défaut) : vitesses voulues (rate_mode), ou cible absolue (c), ou neutre
+GIMBAL_GCS_CAMERA = f'{EXTERNAL}/gimbal/gcs_camera'           # UInt32MultiArray à 10 Hz -> gimbal_target (chaîne GIMBAL=target) : compteurs [zoom avant, zoom arrière, mise au point], un appui = +1
+GIMBAL_STATE = f'{EXTERNAL}/gimbal/state'                     # GimbalState à 20 Hz (daté de la mesure), angles mesurés par la GCU (attitude_status de mavros) et radio de la manette perdue (gimbal_mavros, ou gimbal_target) -> sol
+GIMBAL_PING_REQUEST = f'{EXTERNAL}/gimbal/ping_request'       # String, un message par appui : « épingle le point visé », texte = étiquette (UI, bouton de la manette) -> gimbal_ping
+GIMBAL_PING = f'{EXTERNAL}/gimbal/ping'                       # GimbalPing, une réponse par demande : point au sol visé par le centre de l'image (hexa_ws gimbal_ping) -> carte de l'UI, clavier
+
+# --- Vision Tâche 1, recensement des cerfs (aeac-2027 workspaces/vision_ws/src/deer_survey) ---
+CAMERA_IMAGE = f'{INTERNAL}/camera/image'                     # sensor_msgs/Image bgr8, le flux de la D-80 décodé, publié seulement s'il y a un abonné (vision_ws camera_driver/camera_node.py, nom écrit en littéral) -> deer_detector
+VISION_DETECTIONS = f'{INTERNAL}/vision/detections'           # vision_msgs/Detection2DArray, cerfs détectés par image, stamp = capture (vision_ws vision_analysis deer_detector) -> world_projection
+VISION_CAMERA_INFO = f'{INTERNAL}/vision/camera_info'         # sensor_msgs/CameraInfo, intrinsèques de la D-80 à la taille de l'image reçue (deer_detector) -> world_projection
+DEER_POINTS = f'{INTERNAL}/deer/points'                       # PointStamped, une détection projetée au sol, stamp = image (world_projection) -> filtering
+DEER_CENTROIDS = f'{INTERNAL}/deer/centroids'                 # PoseArray à 1 Hz, un point par cerf dans la zone de recherche (filtering) -> clustering
+DEER_CENTROIDS_FINAL = f'{INTERNAL}/deer/centroids_final'     # PoseArray latched, résultat figé en fin de vol (filtering) -> clustering
+DEER_REPORT = f'{EXTERNAL}/deer/report'                       # String latched, phrase du rapport « N deer total in clusters of ... » (clustering) -> sol
+DEER_CLUSTERS = f'{EXTERNAL}/deer/clusters'                   # DeerClusterArray latched, cerfs de DEER_CENTROIDS en lat/lon, numéros stables, grappes à 10 m (vision_analysis deer_feed) -> deer_review (sol)
+VISION_OVERLAY = f'{EXTERNAL}/vision/overlay'                 # DetectionOverlay à 10 Hz au plus, boîtes normalisées de chaque image analysée (deer_detector) -> écran vidéo de l'UI
