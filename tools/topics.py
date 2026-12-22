@@ -30,7 +30,8 @@ DRIVE_STATUS = f'{EXTERNAL}/drive/status'                     # DriveStatus, ré
 # --- Navigation de la Tâche 1 (aeac-2027, context_research/architecure/Task-1/guidance.md) ---
 NAV_MODE = f'{INTERNAL}/nav/mode'                             # NavMode latched, mode de navigation actif (state_machine_t1) -> nodes de mode, guidance
 NAV_COMPLETED = f'{INTERNAL}/mission/nav_completed'           # NavMode latched, fin d'un mode de navigation -> state_machine_t1
-RC_NAV_MODE = f'{INTERNAL}/rc/nav_mode'                       # NavMode latched, mode de navigation demandé par la manette (remote_control_interface) -> state_machine_t1
+RC_NAV_MODE = f'{INTERNAL}/rc/nav_mode'                       # NavMode latched, mode de navigation demandé par la manette (remote_control_interface) -> state_machine_t1, ui_feed
+NAV_NOTE = f'{INTERNAL}/nav/note'                             # String latched, pourquoi le mode demandé à la manette n'est pas le mode actif, '' sinon (state_machine_t1) -> ui_feed
 NAV_INTENT = f'{INTERNAL}/nav/intent'                         # NavIntent latched, chemin à suivre, une fois par chemin (laps_nav, search_nav, return_nav) -> guidance
 LAPS_REFUSAL = f'{INTERNAL}/nav/laps_refusal'                 # String, raison d'un refus de LAPS (laps_nav) -> ui_feed (phase de MISSION_STATUS, 10 s)
 NAV_PILOT_VELOCITY = f'{INTERNAL}/nav/pilot_velocity'         # VelocityIntent à 20 Hz, vitesse demandée par le pilote (pilot_nav) -> guidance
@@ -44,19 +45,37 @@ DRONE_POSITION = f'{EXTERNAL}/drone/position'                 # DronePosition à
 MISSION_STATUS = f'{EXTERNAL}/mission/status'                 # MissionStatus à 1 Hz, avancement de la mission (hexa_ws ui_feed) -> UI
 MISSION_GEOMETRY = f'{EXTERNAL}/mission/geometry'             # MissionGeometry latched, zones et tours du fichier du site (hexa_ws ui_feed) -> UI
 TRAFFIC_SUMMARY = f'{EXTERNAL}/comp/traffic'                  # TrafficSummary à 1 Hz, TRAFFIC traduit pour la carte (hexa_ws ui_feed) -> UI
+FLIGHT_SUMMARY = f'{EXTERNAL}/mission/flight_summary'       # String JSON latched, résumé du vol publié à l'atterrissage : durée, temps jusqu'à la zone, batterie, serveur, rapport (hexa_ws ui_feed) -> UI (Bilan du vol)
 TASK2_STATUS = f'{EXTERNAL}/task2/status'                     # état des échantillons de la Tâche 2, 1 Hz -> UI
 IMAGE_REQUEST = f'{EXTERNAL}/camera/image_request'            # service, une image HD de la caméra du drone -> UI
-GCS_CLUSTERS = f'{GCS}/clusters'                              # cerfs regroupés (clustering, portable) -> UI
-GCS_REPORT_STATUS = f'{GCS}/report/status'                    # état du rapport de la Tâche 1 (report_builder) -> UI
+GCS_CLUSTERS = f'{GCS}/clusters'                              # DeerClusterArray latched, cerfs du drone avec les décisions de l'opérateur (deer_review) -> UI, report_builder
+GCS_REPORT_PREVIEW = f'{GCS}/report/preview'                  # String latched, le rapport de la Tâche 1 qui compte : le dernier remis, sinon le brouillon (report_builder) -> bilan de la sim
+GCS_REPORT_STATUS = f'{GCS}/report/status'                    # ReportStatus latched, rapport de la Tâche 1 : texte, validation, remise (report_builder) -> UI
 GCS_TRACK = f'{GCS}/track'                                    # trajet du tracker de la Tâche 2 -> UI
-GCS_REVIEW_DEER = f'{GCS}/deer/review'                        # service, l'opérateur valide ou rejette un cerf
-GCS_ADD_ANOMALY = f'{GCS}/report/add_anomaly'                 # service, une anomalie ajoutée au rapport
-GCS_SUBMIT_REPORT = f'{GCS}/report/submit'                    # service, envoi du rapport de la Tâche 1
+GCS_REVIEW_DEER = f'{GCS}/deer/review'                        # service ReviewDeer, l'opérateur confirme, rejette ou étiquette un cerf (deer_review)
+GCS_EDIT_REPORT = f'{GCS}/report/edit'                        # service EditReport, anomalies, texte modifié et remise du rapport de la Tâche 1 (report_builder)
 GCS_SUBMIT_TRACK = f'{GCS}/track/submit'                      # service, envoi du CSV du suivi de la Tâche 2
 
 # --- Gimbal D-80AI (mount ArduPilot, MNT1_TYPE=9 + lua/mount-xf-d80-driver.lua ; hexa_ws gimbal_driver) ---
 GIMBAL_RC_IN = f'{INTERNAL}/gimbal/rc_in'                     # RCIn, canaux de la manette du caméraman (rc_receiver)
 GIMBAL_CMD = f'{INTERNAL}/gimbal/cmd'                         # GimbalCommand, vitesses + action (gimbal_rc_interface) -> gimbal_mavros
-GIMBAL_GCS_TARGET = f'{EXTERNAL}/gimbal/gcs_target'           # GimbalTarget à 10 Hz du clavier du portable (gcs_ws gimbal_keyboard) -> gimbal_target : vitesses voulues (rate_mode), ou cible absolue (c), ou neutre
-GIMBAL_GCS_CAMERA = f'{EXTERNAL}/gimbal/gcs_camera'           # UInt32MultiArray à 10 Hz du clavier du portable (gimbal_keyboard) -> gimbal_target : compteurs [zoom avant, zoom arrière, mise au point], un appui = +1
-GIMBAL_STATE = f'{EXTERNAL}/gimbal/state'                     # GimbalState à 2 Hz, angles mesurés par la GCU (attitude_status de mavros) et commande perdue (gimbal_target) -> sol
+GIMBAL_GCS_CMD = f'{EXTERNAL}/gimbal/gcs_cmd'                 # GimbalCommand à 10 Hz tant qu'une touche est tenue, de l'écran vidéo de l'UI -> gimbal_mavros ; la manette (GIMBAL_CMD) reste prioritaire
+GIMBAL_GCS_TARGET = f'{EXTERNAL}/gimbal/gcs_target'           # GimbalTarget à 10 Hz -> gimbal_target (chaîne GIMBAL=target, plus lancée par défaut) : vitesses voulues (rate_mode), ou cible absolue (c), ou neutre
+GIMBAL_GCS_CAMERA = f'{EXTERNAL}/gimbal/gcs_camera'           # UInt32MultiArray à 10 Hz -> gimbal_target (chaîne GIMBAL=target) : compteurs [zoom avant, zoom arrière, mise au point], un appui = +1
+GIMBAL_STATE = f'{EXTERNAL}/gimbal/state'                     # GimbalState à 20 Hz (daté de la mesure), angles mesurés par la GCU (attitude_status de mavros) et radio de la manette perdue (gimbal_mavros, ou gimbal_target) -> sol
+GIMBAL_PING_REQUEST = f'{EXTERNAL}/gimbal/ping_request'       # String, un message par appui : « épingle le point visé », texte = étiquette (UI, bouton de la manette) -> gimbal_ping
+GIMBAL_PING = f'{EXTERNAL}/gimbal/ping'                       # GimbalPing, une réponse par demande : point au sol visé par le centre de l'image (hexa_ws gimbal_ping) -> carte de l'UI, clavier
+
+# --- Vision Tâche 1, recensement des cerfs (aeac-2027 workspaces/vision_ws/src/deer_survey) ---
+CAMERA_IMAGE = f'{INTERNAL}/camera/image'                     # sensor_msgs/Image bgr8, le flux de la D-80 décodé, publié seulement s'il y a un abonné (vision_ws camera_driver/camera_node.py, nom écrit en littéral) -> deer_detector
+VISION_DETECTIONS = f'{INTERNAL}/vision/detections'           # vision_msgs/Detection2DArray, cerfs détectés par image, stamp = capture (vision_ws vision_analysis deer_detector) -> world_projection
+VISION_CAMERA_INFO = f'{INTERNAL}/vision/camera_info'         # sensor_msgs/CameraInfo, intrinsèques de la D-80 à la taille de l'image reçue (deer_detector) -> world_projection
+DEER_POINTS = f'{INTERNAL}/deer/points'                       # PointStamped, une détection projetée au sol, stamp = image (world_projection) -> filtering
+DEER_CENTROIDS = f'{INTERNAL}/deer/centroids'                 # PoseArray à 1 Hz, un point par cerf dans la zone de recherche (filtering) -> clustering
+DEER_CENTROIDS_FINAL = f'{INTERNAL}/deer/centroids_final'     # PoseArray latched, résultat figé en fin de vol (filtering) -> clustering
+DEER_REPORT = f'{EXTERNAL}/deer/report'                       # String latched, phrase du rapport « N deer total in clusters of ... » (clustering) -> sol
+DEER_CLUSTERS = f'{EXTERNAL}/deer/clusters'                   # DeerClusterArray latched, cerfs de DEER_CENTROIDS en lat/lon, numéros stables, grappes à 10 m (vision_analysis deer_feed) -> deer_review (sol)
+VISION_OVERLAY = f'{EXTERNAL}/vision/overlay'                 # DetectionOverlay à 10 Hz au plus, boîtes normalisées de chaque image analysée (deer_detector) -> écran vidéo de l'UI
+
+# --- Simulation seulement (Keen-Kestrel) : jamais une dépendance du code qui vole ---
+SIM_BILAN = '/aeac/sim/bilan'                                  # String JSON latched, bilan noté du vol de Tâche 1 (keen-kestrel worlds/aeac-2027/bilan_t1.py) -> UI (lien vers la page du bilan)

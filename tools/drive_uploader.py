@@ -25,7 +25,9 @@ with urllib, OAuth refresh token of the team account, scope drive. Network and f
 worker thread; a ROS timer publishes what it produces.
 
 Credentials: never in git, never in a log. DRIVE_CLIENT_ID, DRIVE_CLIENT_SECRET, DRIVE_REFRESH_TOKEN
-from the machine's .env through compose. Without them, the node only validates.
+from the machine's .env through compose. Without them, the node only validates, except in simulation:
+DRIVE_SIM_DIR (compose/gcs-sim.yml only) makes it copy the file there and answer UPLOADED with the local
+clock, so that the hand-in time and the multiplier can be tried without the team's Drive.
 
 Parameters: team_name, folder_id, task2_name_template (config/drive_uploader.yaml); tasks (launch file);
 boundary.lat, boundary.lon (config/sites/<site>.yaml, optional). Guide: doc/drive_uploader.md.
@@ -56,6 +58,7 @@ from tools import topics
 
 # --- Noms de remise ---
 TASK1_NAME_TEMPLATE = '{team}_task1_survey.txt'   # imposé par le CONOPS (§5.2.3, point 9)
+SIM_TEAM = 'zenith_sim'                          # nom d'équipe en simulation si team_name est vide
 TASK_LABELS = {DriveSubmit.TASK_1_SURVEY: 'Tâche 1', DriveSubmit.TASK_2_TRACKING: 'Tâche 2'}
 
 # --- Tâche 1 ---
@@ -436,14 +439,18 @@ class DriveUploader(Node):
         lat, lon = self.get_parameter('boundary.lat').value, self.get_parameter('boundary.lon').value
         self.boundary = list(zip(lat, lon)) if len(lat) == len(lon) >= 3 else None
 
+        credentials = [os.environ.get(name, '').strip() for name in CREDENTIAL_ENVS]
+        self.drive = Drive(*credentials) if all(credentials) and self.folder_id else None
+        self.sim_dir = os.environ.get('DRIVE_SIM_DIR', '').strip() if self.drive is None else ''
+        if self.sim_dir:
+            self.team = self.team.strip() or SIM_TEAM
+            self.get_logger().warn(f'SIMULATION : pas de Drive, les remises sont copiées dans {self.sim_dir}.')
         for task in sorted(self.tasks):
             try:
                 self.get_logger().info(f'{TASK_LABELS[task]} : remise sous le nom {remote_name(self.templates[task], self.team)}.')
             except ValueError as e:
                 self.get_logger().error(f'{TASK_LABELS[task]} : aucune remise possible, {e}.')
-        credentials = [os.environ.get(name, '').strip() for name in CREDENTIAL_ENVS]
-        self.drive = Drive(*credentials) if all(credentials) and self.folder_id else None
-        if self.drive is None:
+        if self.drive is None and not self.sim_dir:
             self.get_logger().warn(f'Identifiants Drive ({", ".join(CREDENTIAL_ENVS)} dans .env) ou folder_id '
                                    '(config/drive_uploader.yaml) manquants : validation seulement.')
 
@@ -516,6 +523,9 @@ class DriveUploader(Node):
         if s.warnings and not msg.force:
             self.publish(s, DriveStatus.STATE_NEEDS_FORCE, f'{label} : {len(s.warnings)} avertissement(s), confirmer avec force.')
             return
+        if self.sim_dir:
+            self.copy_sim(s, label, data)
+            return
         if self.drive is None:
             self.publish(s, DriveStatus.STATE_FAILED, f'{label} : identifiants Drive ou folder_id manquants, rien n\'est remis.')
             return
@@ -531,6 +541,22 @@ class DriveUploader(Node):
         done = f'{s.remote_name} {"remplacé" if s.replaced else "remis"} à {s.drive_modified_time} (heure Drive)'
         self.publish(s, DriveStatus.STATE_UPLOADED, f'{label} : {done}.')
         self.events.put(('info', f'{label} : {done}, md5 vérifié{", forcé malgré des avertissements" if s.warnings else ""}.'))
+
+    def copy_sim(self, s, label, data):
+        """Simulation : la remise est une copie locale, à l'heure de cette machine."""
+        try:
+            os.makedirs(self.sim_dir, exist_ok=True)
+            target = os.path.join(self.sim_dir, s.remote_name)
+            s.replaced = os.path.exists(target)
+            with open(target, 'wb') as f:
+                f.write(data)
+        except OSError as e:
+            self.publish(s, DriveStatus.STATE_FAILED, f'{label} : copie de simulation impossible, {e}.')
+            return
+        s.drive_link = target
+        s.drive_modified_time = datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+        self.publish(s, DriveStatus.STATE_UPLOADED, f'{label} : SIMULATION, {s.remote_name} copié à {s.drive_modified_time} (pas de Drive).')
+        self.events.put(('info', f'{label} : SIMULATION, {target} écrit.'))
 
 
 def main(args=None):
