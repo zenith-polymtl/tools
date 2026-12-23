@@ -45,6 +45,7 @@ DRONE_POSITION = f'{EXTERNAL}/drone/position'                 # DronePosition à
 MISSION_STATUS = f'{EXTERNAL}/mission/status'                 # MissionStatus à 1 Hz, avancement de la mission (hexa_ws ui_feed) -> UI
 MISSION_GEOMETRY = f'{EXTERNAL}/mission/geometry'             # MissionGeometry latched, zones et tours du fichier du site (hexa_ws ui_feed) -> UI
 TRAFFIC_SUMMARY = f'{EXTERNAL}/comp/traffic'                  # TrafficSummary à 1 Hz, TRAFFIC traduit pour la carte (hexa_ws ui_feed) -> UI
+FCU_MESSAGES = f'{EXTERNAL}/drone/fcu_messages'               # mavros_msgs/StatusText latched (les 20 derniers), messages d'ArduPilot recopiés de mavros (hexa_ws ui_feed) -> UI
 FLIGHT_SUMMARY = f'{EXTERNAL}/mission/flight_summary'       # String JSON latched, résumé du vol publié à l'atterrissage : durée, temps jusqu'à la zone, batterie, serveur, rapport (hexa_ws ui_feed) -> UI (Bilan du vol)
 TASK2_STATUS = f'{EXTERNAL}/task2/status'                     # état des échantillons de la Tâche 2, 1 Hz -> UI
 IMAGE_REQUEST = f'{EXTERNAL}/camera/image_request'            # service, une image HD de la caméra du drone -> UI
