@@ -136,7 +136,7 @@ Un interrupteur dit à la machine d'état de la mission quel mode de navigation 
       nav_modes: [PILOT, PILOT, LAPS]    # le mode demandé en LOW, MIDDLE, HIGH
 ```
 
-Le node publie `custom_interfaces/NavMode` sur le topic de `RC_NAV_MODE`, en latched. On écrit le nom d'une constante de `NavMode` (`PILOT`, `LAPS`, `SEARCH`, `RETURN`) ; `''` veut dire « rien », `NONE` est refusé.
+Le node publie `custom_interfaces/NavMode` sur le topic de `RC_NAV_MODE`, en latched. On écrit le nom d'une constante de `NavMode` (`PILOT`, `LAPS`, `SEARCH`, `RETURN`) ; `''` veut dire « rien », `NONE` et `GOTO` (demandé par la nacelle, jamais par un interrupteur) sont refusés.
 
 - **C'est un état, pas une action** : comme un servo, le mode de la position est publié dès la première lecture, puis à chaque changement de position. La machine d'état sait donc, avant le décollage, quel mode le pilote veut à la fin du décollage.
 - **Un seul interrupteur** peut avoir `nav_modes`, et jamais avec `trigger`.

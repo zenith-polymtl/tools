@@ -32,7 +32,12 @@ NAV_MODE = f'{INTERNAL}/nav/mode'                             # NavMode latched,
 NAV_COMPLETED = f'{INTERNAL}/mission/nav_completed'           # NavMode latched, fin d'un mode de navigation -> state_machine_t1
 RC_NAV_MODE = f'{INTERNAL}/rc/nav_mode'                       # NavMode latched, mode de navigation demandé par la manette (remote_control_interface) -> state_machine_t1, ui_feed
 NAV_NOTE = f'{INTERNAL}/nav/note'                             # String latched, pourquoi le mode demandé à la manette n'est pas le mode actif, '' sinon (state_machine_t1) -> ui_feed
-NAV_INTENT = f'{INTERNAL}/nav/intent'                         # NavIntent latched, chemin à suivre, une fois par chemin (laps_nav, search_nav, return_nav) -> guidance
+NAV_INTENT = f'{INTERNAL}/nav/intent'                         # NavIntent latched, chemin à suivre, une fois par chemin (laps_nav, search_nav, return_nav, goto_nav) -> guidance
+GOTO_REQUEST = f'{EXTERNAL}/nav/goto_request'                 # GotoRequest datée, jamais latched, un message par appui : « va là », envoie le drone au point visé (UI, bouton de la manette) -> gimbal_ping ; avec cancel, arrête le trajet -> goto_nav
+GOTO_TARGET = f'{INTERNAL}/nav/goto_target'                   # GimbalPing, jamais latched, le point visé au moment d'un « va là », stamp = celui de la demande (gimbal_ping) -> goto_nav
+GOTO_MODE_REQUEST = f'{INTERNAL}/nav/goto_mode_request'       # NavMode GOTO daté, jamais latched, demande d'entrer en GOTO (goto_nav) -> state_machine_t1, seule à décider
+GOTO_STATUS = f'{EXTERNAL}/nav/goto_status'                   # GotoStatus à 1 Hz et à chaque changement, trajet « va là » et raison d'un refus (goto_nav) -> UI
+PILOT_STICKS = f'{INTERNAL}/rc/pilot_sticks'                  # PilotSticks à chaque trame RC, manches du pilote (pilot_nav) -> goto_nav (refus), state_machine_t1 (reprise en main)
 LAPS_REFUSAL = f'{INTERNAL}/nav/laps_refusal'                 # String, raison d'un refus de LAPS (laps_nav) -> ui_feed (phase de MISSION_STATUS, 10 s)
 LAPS_NOTE = f'{INTERNAL}/nav/laps_note'                       # String latched, tours ralentis ou impossibles (vérifiés au sol dès le home connu, puis à l'entrée en LAPS), '' sinon (laps_nav) -> ui_feed (nav_note de MISSION_STATUS)
 SKIP_LAPS = f'{EXTERNAL}/nav/skip_laps'                       # service std_srvs/SetBool, option « Passer les tours » : la prochaine entrée en LAPS va droit à la zone ; simulation seulement (laps_nav, skip_laps_allowed) <- UI
