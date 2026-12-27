@@ -25,9 +25,10 @@ with urllib, OAuth refresh token of the team account, scope drive. Network and f
 worker thread; a ROS timer publishes what it produces.
 
 Credentials: never in git, never in a log. DRIVE_CLIENT_ID, DRIVE_CLIENT_SECRET, DRIVE_REFRESH_TOKEN
-from the machine's .env through compose. Without them, the node only validates, except in simulation:
+from the machine's .env through compose. Without them, the node only validates. In simulation,
 DRIVE_SIM_DIR (compose/gcs-sim.yml only) makes it copy the file there and answer UPLOADED with the local
-clock, so that the hand-in time and the multiplier can be tried without the team's Drive.
+clock, so that the hand-in time and the multiplier can be tried. It wins over the credentials: a sim never
+writes to the team's Drive.
 
 Parameters: team_name, folder_id, task2_name_template (config/drive_uploader.yaml); tasks (launch file);
 boundary.lat, boundary.lon (config/sites/<site>.yaml, optional). Guide: doc/drive_uploader.md.
@@ -419,6 +420,15 @@ class Drive:
         return meta, bool(existing)
 
 
+def destination(env, folder_id):
+    """(Drive or None, simulation folder or ''). DRIVE_SIM_DIR always wins: a sim never reaches the team's Drive."""
+    sim_dir = env.get('DRIVE_SIM_DIR', '').strip()
+    credentials = [env.get(name, '').strip() for name in CREDENTIAL_ENVS]
+    if sim_dir or not all(credentials) or not folder_id:
+        return None, sim_dir
+    return Drive(*credentials), ''
+
+
 # ---------------------------------------------------------------- node
 
 class DriveUploader(Node):
@@ -439,9 +449,7 @@ class DriveUploader(Node):
         lat, lon = self.get_parameter('boundary.lat').value, self.get_parameter('boundary.lon').value
         self.boundary = list(zip(lat, lon)) if len(lat) == len(lon) >= 3 else None
 
-        credentials = [os.environ.get(name, '').strip() for name in CREDENTIAL_ENVS]
-        self.drive = Drive(*credentials) if all(credentials) and self.folder_id else None
-        self.sim_dir = os.environ.get('DRIVE_SIM_DIR', '').strip() if self.drive is None else ''
+        self.drive, self.sim_dir = destination(os.environ, self.folder_id)
         if self.sim_dir:
             self.team = self.team.strip() or SIM_TEAM
             self.get_logger().warn(f'SIMULATION : pas de Drive, les remises sont copiées dans {self.sim_dir}.')

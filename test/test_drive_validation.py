@@ -45,6 +45,20 @@ def test_remote_names():
         v.remote_name('task2.csv', 'Zenith')
 
 
+# ---------------------------------------------------------------- destination
+
+def test_simulation_never_reaches_the_drive():
+    full = dict.fromkeys(v.CREDENTIAL_ENVS, 'x')
+    drive, sim_dir = v.destination({**full, 'DRIVE_SIM_DIR': '/sim'}, 'folder')
+    assert drive is None and sim_dir == '/sim'
+    assert v.destination({'DRIVE_SIM_DIR': '/sim'}, '') == (None, '/sim')
+    # en vol, sans DRIVE_SIM_DIR : le Drive si tout est rempli, sinon validation seulement
+    drive, sim_dir = v.destination(full, 'folder')
+    assert isinstance(drive, v.Drive) and sim_dir == ''
+    assert v.destination(full, '') == (None, '')
+    assert v.destination({}, 'folder') == (None, '')
+
+
 # ---------------------------------------------------------------- Tâche 1
 
 def test_t1_good():
