@@ -162,10 +162,10 @@ class RemoteControlInterface(Node):
 
     def check_nav_mode(self, switch, constant):
         """'' (nothing) or the name of a NavMode constant (PILOT, LAPS...). NONE is refused: the pilot
-        asks for a mode, never for nothing."""
+        asks for a mode, never for nothing. GOTO too: only goto_nav asks for it, with a target."""
         if not constant:
             return
-        if not constant.isupper() or constant == 'NONE' or not isinstance(getattr(NavMode, constant, None), int):
+        if not constant.isupper() or constant in ('NONE', 'GOTO') or not isinstance(getattr(NavMode, constant, None), int):
             raise ValueError(f'interrupteur {switch} : {constant} n\'est pas un mode de NavMode (PILOT, LAPS, SEARCH, RETURN)')
 
     def rc_callback(self, msg):

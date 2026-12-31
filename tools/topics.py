@@ -30,9 +30,18 @@ DRIVE_STATUS = f'{EXTERNAL}/drive/status'                     # DriveStatus, ré
 # --- Navigation de la Tâche 1 (aeac-2027, context_research/architecure/Task-1/guidance.md) ---
 NAV_MODE = f'{INTERNAL}/nav/mode'                             # NavMode latched, mode de navigation actif (state_machine_t1) -> nodes de mode, guidance
 NAV_COMPLETED = f'{INTERNAL}/mission/nav_completed'           # NavMode latched, fin d'un mode de navigation -> state_machine_t1
-RC_NAV_MODE = f'{INTERNAL}/rc/nav_mode'                       # NavMode latched, mode de navigation demandé par la manette (remote_control_interface) -> state_machine_t1
-NAV_INTENT = f'{INTERNAL}/nav/intent'                         # NavIntent latched, chemin à suivre, une fois par chemin (laps_nav, search_nav, return_nav) -> guidance
+RC_NAV_MODE = f'{INTERNAL}/rc/nav_mode'                       # NavMode latched, mode de navigation demandé par la manette (remote_control_interface) -> state_machine_t1, ui_feed
+NAV_NOTE = f'{INTERNAL}/nav/note'                             # String latched, pourquoi le mode demandé à la manette n'est pas le mode actif, '' sinon (state_machine_t1) -> ui_feed
+NAV_INTENT = f'{INTERNAL}/nav/intent'                         # NavIntent latched, chemin à suivre, une fois par chemin (laps_nav, search_nav, return_nav, goto_nav) -> guidance
+GOTO_REQUEST = f'{EXTERNAL}/nav/goto_request'                 # GotoRequest datée, jamais latched, un message par appui : « va là », envoie le drone au point visé (UI, bouton de la manette) -> gimbal_ping ; avec cancel, arrête le trajet -> goto_nav
+GOTO_TARGET = f'{INTERNAL}/nav/goto_target'                   # GimbalPing, jamais latched, le point visé au moment d'un « va là », stamp = celui de la demande (gimbal_ping) -> goto_nav
+GOTO_MODE_REQUEST = f'{INTERNAL}/nav/goto_mode_request'       # NavMode GOTO daté, jamais latched, demande d'entrer en GOTO (goto_nav) -> state_machine_t1, seule à décider
+GOTO_STATUS = f'{EXTERNAL}/nav/goto_status'                   # GotoStatus à 1 Hz et à chaque changement, trajet « va là » et raison d'un refus (goto_nav) -> UI
+PILOT_STICKS = f'{INTERNAL}/rc/pilot_sticks'                  # PilotSticks à chaque trame RC, manches du pilote (pilot_nav) -> goto_nav (refus), state_machine_t1 (reprise en main)
 LAPS_REFUSAL = f'{INTERNAL}/nav/laps_refusal'                 # String, raison d'un refus de LAPS (laps_nav) -> ui_feed (phase de MISSION_STATUS, 10 s)
+LAPS_NOTE = f'{INTERNAL}/nav/laps_note'                       # String latched, tours ralentis ou impossibles (vérifiés au sol dès le home connu, puis à l'entrée en LAPS), '' sinon (laps_nav) -> ui_feed (nav_note de MISSION_STATUS)
+SKIP_LAPS = f'{EXTERNAL}/nav/skip_laps'                       # service std_srvs/SetBool, option « Passer les tours » : la prochaine entrée en LAPS va droit à la zone ; simulation seulement (laps_nav, skip_laps_allowed) <- UI
+SKIP_LAPS_STATE = f'{EXTERNAL}/nav/skip_laps_state'           # Bool à 1 Hz, l'option telle que laps_nav l'a retenue ; muet si elle n'est pas offerte -> UI
 NAV_PILOT_VELOCITY = f'{INTERNAL}/nav/pilot_velocity'         # VelocityIntent à 20 Hz, vitesse demandée par le pilote (pilot_nav) -> guidance
 GUIDANCE_STATUS = f'{INTERNAL}/nav/guidance_status'           # GuidanceStatus à 10 Hz (guidance) -> nodes de mode, state_machine_t1
 GUIDANCE_SUMMARY = f'{EXTERNAL}/nav/guidance_status'          # GuidanceStatus à 1 Hz (guidance) -> UI de la GCS
@@ -44,14 +53,16 @@ DRONE_POSITION = f'{EXTERNAL}/drone/position'                 # DronePosition à
 MISSION_STATUS = f'{EXTERNAL}/mission/status'                 # MissionStatus à 1 Hz, avancement de la mission (hexa_ws ui_feed) -> UI
 MISSION_GEOMETRY = f'{EXTERNAL}/mission/geometry'             # MissionGeometry latched, zones et tours du fichier du site (hexa_ws ui_feed) -> UI
 TRAFFIC_SUMMARY = f'{EXTERNAL}/comp/traffic'                  # TrafficSummary à 1 Hz, TRAFFIC traduit pour la carte (hexa_ws ui_feed) -> UI
+FCU_MESSAGES = f'{EXTERNAL}/drone/fcu_messages'               # mavros_msgs/StatusText latched (les 20 derniers), messages d'ArduPilot recopiés de mavros (hexa_ws ui_feed) -> UI
+FLIGHT_SUMMARY = f'{EXTERNAL}/mission/flight_summary'       # String JSON latched, résumé du vol publié à l'atterrissage : durée, temps jusqu'à la zone, batterie, serveur, rapport (hexa_ws ui_feed) -> UI (Bilan du vol)
 TASK2_STATUS = f'{EXTERNAL}/task2/status'                     # état des échantillons de la Tâche 2, 1 Hz -> UI
 IMAGE_REQUEST = f'{EXTERNAL}/camera/image_request'            # service, une image HD de la caméra du drone -> UI
-GCS_CLUSTERS = f'{GCS}/clusters'                              # cerfs regroupés (clustering, portable) -> UI
-GCS_REPORT_STATUS = f'{GCS}/report/status'                    # état du rapport de la Tâche 1 (report_builder) -> UI
+GCS_CLUSTERS = f'{GCS}/clusters'                              # DeerClusterArray latched, cerfs du drone avec les décisions de l'opérateur (deer_review) -> UI, report_builder
+GCS_REPORT_PREVIEW = f'{GCS}/report/preview'                  # String latched, le rapport de la Tâche 1 qui compte : le dernier remis, sinon le brouillon (report_builder) -> bilan de la sim
+GCS_REPORT_STATUS = f'{GCS}/report/status'                    # ReportStatus latched, rapport de la Tâche 1 : texte, validation, remise (report_builder) -> UI
 GCS_TRACK = f'{GCS}/track'                                    # trajet du tracker de la Tâche 2 -> UI
-GCS_REVIEW_DEER = f'{GCS}/deer/review'                        # service, l'opérateur valide ou rejette un cerf
-GCS_ADD_ANOMALY = f'{GCS}/report/add_anomaly'                 # service, une anomalie ajoutée au rapport
-GCS_SUBMIT_REPORT = f'{GCS}/report/submit'                    # service, envoi du rapport de la Tâche 1
+GCS_REVIEW_DEER = f'{GCS}/deer/review'                        # service ReviewDeer, l'opérateur confirme, rejette ou étiquette un cerf (deer_review)
+GCS_EDIT_REPORT = f'{GCS}/report/edit'                        # service EditReport, anomalies, texte modifié et remise du rapport de la Tâche 1 (report_builder)
 GCS_SUBMIT_TRACK = f'{GCS}/track/submit'                      # service, envoi du CSV du suivi de la Tâche 2
 
 # --- Gimbal D-80AI (mount ArduPilot, MNT1_TYPE=9 + lua/mount-xf-d80-driver.lua ; hexa_ws gimbal_driver) ---
@@ -74,3 +85,6 @@ DEER_CENTROIDS_FINAL = f'{INTERNAL}/deer/centroids_final'     # PoseArray latche
 DEER_REPORT = f'{EXTERNAL}/deer/report'                       # String latched, phrase du rapport « N deer total in clusters of ... » (clustering) -> sol
 DEER_CLUSTERS = f'{EXTERNAL}/deer/clusters'                   # DeerClusterArray latched, cerfs de DEER_CENTROIDS en lat/lon, numéros stables, grappes à 10 m (vision_analysis deer_feed) -> deer_review (sol)
 VISION_OVERLAY = f'{EXTERNAL}/vision/overlay'                 # DetectionOverlay à 10 Hz au plus, boîtes normalisées de chaque image analysée (deer_detector) -> écran vidéo de l'UI
+
+# --- Simulation seulement (Keen-Kestrel) : jamais une dépendance du code qui vole ---
+SIM_BILAN = '/aeac/sim/bilan'                                  # String JSON latched, bilan noté du vol de Tâche 1 (keen-kestrel worlds/aeac-2027/bilan_t1.py) -> UI (lien vers la page du bilan)
